@@ -15,6 +15,15 @@ function fmt(n){
   }).format(Number(n) || 0);
 }
 
+function fitQuoteTextarea(textarea){
+  if(!textarea) return;
+  const maxHeight = 240;
+  textarea.style.height = "auto";
+  const nextHeight = Math.min(textarea.scrollHeight, maxHeight);
+  textarea.style.height = `${Math.max(nextHeight, 70)}px`;
+  textarea.style.overflowY = textarea.scrollHeight > maxHeight ? "auto" : "hidden";
+}
+
 function rowTemplate(){
   return `
     <article class="quote-create-item" role="listitem">
@@ -32,7 +41,7 @@ function rowTemplate(){
         <div class="quote-item-core">
           <div class="quote-item-concept position-relative">
             <label>Concepto</label>
-            <textarea class="form-control item-nombre quote-textarea" name="item_nombre_concepto[]" rows="2" placeholder="Buscar o describir concepto…" autocomplete="off" required></textarea>
+            <textarea class="form-control item-nombre quote-textarea" name="item_nombre_concepto[]" rows="2" wrap="soft" placeholder="Buscar o describir concepto…" autocomplete="off" required></textarea>
             <div class="list-group position-absolute w-100 item-suggest quote-suggestions"></div>
           </div>
           <div><label>Unidad</label><input type="text" class="form-control item-unidad" name="item_unidad[]" placeholder="m²"></div>
@@ -41,9 +50,9 @@ function rowTemplate(){
           <div class="quote-item-subtotal-wrap"><label>Importe</label><div class="quote-item-subtotal item-subtotal">${fmt(0)}</div></div>
         </div>
         <details class="quote-disclosure quote-item-advanced">
-          <summary><span>Más detalles</span><small>Capítulo, sistema y descripción</small></summary>
+          <summary><span>Partida, sistema y descripción</span><small>Mostrar campos adicionales</small></summary>
           <div class="quote-disclosure-body"><div class="row g-3">
-            <div class="col-md-4"><label class="form-label">Capítulo</label><input type="text" class="form-control item-capitulo" name="item_capitulo[]" placeholder="Capítulo"></div>
+            <div class="col-md-4"><label class="form-label">Partida / capítulo</label><input type="text" class="form-control item-capitulo" name="item_capitulo[]" placeholder="Partida o capítulo"></div>
             <div class="col-md-4"><label class="form-label">Sistema</label><input type="text" class="form-control item-sistema" name="item_sistema[]" placeholder="Sistema"></div>
             <div class="col-md-4"><label class="form-label">Descripción adicional</label><textarea class="form-control quote-textarea" name="item_descripcion[]" rows="2" placeholder="Información complementaria"></textarea></div>
           </div></div>
@@ -65,6 +74,12 @@ function bindRowEvents(tr){
   const previewEl = tr.querySelector(".quote-item-preview");
   const sug = tr.querySelector(".item-suggest");
 
+  fitQuoteTextarea(nombre);
+  fitQuoteTextarea(desc);
+  [nombre, desc].forEach(textarea => {
+    textarea?.addEventListener("input", ()=> fitQuoteTextarea(textarea));
+  });
+
   // Autocompletar concepto
   let suggestionRequest = 0;
   nombre.addEventListener("input", async ()=>{
@@ -72,6 +87,9 @@ function bindRowEvents(tr){
     if(previewEl) previewEl.textContent = q.replace(/\s+/g, " ") || "Concepto sin nombre";
     const requestId = ++suggestionRequest;
     if(q.length < 1){ sug.innerHTML=""; return; }
+    // Un concepto completo pegado ya no necesita autocompletado. Además evita
+    // enviar URLs enormes y mantiene el renglón estable mientras se captura.
+    if(q.length > 160 || q.includes("\n")){ sug.innerHTML=""; return; }
     let data = [];
     try {
       const res = await fetch("/api/conceptos/suggest?q="+encodeURIComponent(q));
@@ -96,6 +114,8 @@ function bindRowEvents(tr){
         precio.value = it.precio_unitario ?? 0;
         sistema.value = it.sistema || "";     // 👈 ahora “jala” sistema del catálogo
         desc.value = it.descripcion || "";
+        fitQuoteTextarea(nombre);
+        fitQuoteTextarea(desc);
         sug.innerHTML="";
         if(previewEl) previewEl.textContent = nombre.value.trim().replace(/\s+/g, " ") || "Concepto sin nombre";
         recalcRow(); recalcTotals();
@@ -683,6 +703,8 @@ document.addEventListener("DOMContentLoaded", ()=>{
           tr.querySelector(".item-sistema").value = item.sistema || "";
           const descField = tr.querySelector('textarea[name="item_descripcion[]"]');
           if(descField) descField.value = item.descripcion || "";
+          fitQuoteTextarea(tr.querySelector(".item-nombre"));
+          fitQuoteTextarea(descField);
           const previewField = tr.querySelector(".quote-item-preview");
           if(previewField) previewField.textContent = item.nombre || "Concepto sin nombre";
         });

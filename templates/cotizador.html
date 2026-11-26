@@ -1,7 +1,7 @@
 {% extends "base.html" %}
 {% block content %}
 
-<link rel="stylesheet" href="{{ url_for('static', filename='css/cotizador-workspace.css', v='20261031-concept-edit') }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='css/cotizador-workspace.css', v='20261126-concept-wrap-v2') }}">
 
 <div class="quote-workspace-shell">
   <header class="quote-workspace-header">
@@ -81,7 +81,7 @@
       <section class="quote-section-card quote-items-workspace" aria-labelledby="items-section-title">
         <div class="quote-section-heading quote-section-heading-items">
           <div class="quote-section-number">2</div>
-          <div class="flex-grow-1"><h2 id="items-section-title">Conceptos e importes</h2><p>Agrega conceptos del catálogo y abre “Más detalles” sólo cuando necesites capítulo, sistema o descripción.</p></div>
+          <div class="flex-grow-1"><h2 id="items-section-title">Conceptos e importes</h2><p>Los campos Partida (capítulo) y Sistema están dentro de “Partida, sistema y descripción” en cada concepto.</p></div>
           <button type="button" id="btn-add-row" class="btn btn-primary">Agregar concepto</button>
         </div>
         <div class="quote-items-toolbar"><span><strong id="quote-items-count">0</strong> conceptos</span><span>Enter: siguiente concepto</span><span>Shift + Enter: salto de línea</span></div>
@@ -124,6 +124,6 @@
 </div>
 
 <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
-<script src="{{ url_for('static', filename='js/cotizador2.js', v='20261031-concept-edit') }}"></script>
+<script src="{{ url_for('static', filename='js/cotizador2.js', v='20261126-concept-wrap-v2') }}"></script>
 
 {% endblock %}

@@ -8,10 +8,17 @@
   --quote-soft: #f4f7fa;
   --quote-success: #12805c;
   width: min(1580px, 100%);
+  max-width: 100%;
   margin: 0 auto;
   padding: .4rem 0 5.5rem;
+  overflow-x: clip;
   color: var(--quote-ink);
 }
+
+.quote-workspace-shell,
+.quote-workspace-shell *,
+.quote-workspace-shell *::before,
+.quote-workspace-shell *::after { box-sizing: border-box; }
 
 .quote-workspace-header {
   display: flex;
@@ -180,29 +187,36 @@
 .quote-disclosure summary small { color: var(--quote-muted); font-size: .77rem; }
 .quote-disclosure-body { padding: 1rem; border-top: 1px solid #e1e8ef; background: #fff; }
 
-.quote-builder-layout { display: grid; grid-template-columns: minmax(0, 1fr) minmax(290px, 340px); gap: 1rem; align-items: start; scroll-margin-top: 1rem; }
+.quote-builder-layout { display: grid; width: 100%; max-width: 100%; grid-template-columns: minmax(0, 1fr) 360px; gap: 1rem; align-items: start; overflow: visible; scroll-margin-top: 1rem; }
+.quote-builder-layout > *,
 .quote-items-workspace { min-width: 0; }
+.quote-items-workspace { container: quote-items / inline-size; }
 .quote-section-heading-items { align-items: flex-start; }
 .quote-items-toolbar { display: flex; flex-wrap: wrap; gap: .55rem; margin: -.2rem 0 1rem; color: #65768a; font-size: .75rem; }
 .quote-items-toolbar span { padding: .28rem .58rem; border-radius: 999px; background: var(--quote-soft); }
 .quote-items-toolbar strong { color: var(--quote-navy); }
 
-.quote-create-items { display: grid; gap: .8rem; }
-.quote-create-item { overflow: visible; border: 1px solid #d8e2ec; border-radius: 16px; background: #fff; box-shadow: 0 5px 16px rgba(15, 38, 68, .05); transition: border-color .18s, box-shadow .18s; }
+.quote-create-items { display: grid; width: 100%; max-width: 100%; min-width: 0; gap: .8rem; }
+.quote-create-item { contain: inline-size; width: 100%; max-width: 100%; min-width: 0; overflow: visible; border: 1px solid #d8e2ec; border-radius: 16px; background: #fff; box-shadow: 0 5px 16px rgba(15, 38, 68, .05); transition: border-color .18s, box-shadow .18s; }
 .quote-create-item:focus-within { border-color: #6da6d9; box-shadow: 0 9px 24px rgba(12, 91, 166, .1); }
-.quote-create-item-header { display: flex; align-items: center; gap: .65rem; padding: .65rem .8rem; border-bottom: 1px solid #e4eaf0; border-radius: 16px 16px 0 0; background: #f7f9fb; }
+.quote-create-item-header { display: flex; width: 100%; max-width: 100%; min-width: 0; overflow: hidden; align-items: center; gap: .65rem; padding: .65rem .8rem; border-bottom: 1px solid #e4eaf0; border-radius: 16px 16px 0 0; background: #f7f9fb; }
 .quote-item-number { display: grid; flex: 0 0 auto; width: 28px; height: 28px; place-items: center; border-radius: 8px; color: #fff; background: var(--quote-navy); font-size: .76rem; font-weight: 800; }
-.quote-item-preview { min-width: 0; flex: 1; overflow: hidden; color: #40536a; font-size: .8rem; text-overflow: ellipsis; white-space: nowrap; }
+.quote-item-preview { display: -webkit-box; width: 0; min-width: 0; max-height: 2.8em; flex: 1 1 0; overflow: hidden; color: #40536a; font-size: .8rem; line-height: 1.4; overflow-wrap: anywhere; word-break: break-word; white-space: normal; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
 .quote-item-edit { padding: .2rem .25rem; border: 0; border-radius: 6px; background: transparent; text-align: left; cursor: text; }
 .quote-item-edit:hover { color: var(--quote-blue); background: #eaf3fb; }
 .quote-item-edit:focus-visible { outline: 2px solid #3d91d5; outline-offset: 2px; }
 .quote-item-header-total { flex: 0 0 auto; color: var(--quote-success); font-size: .88rem; font-weight: 800; }
 .quote-row-actions { display: inline-flex; flex: 0 0 auto; gap: .3rem; }
 .quote-row-actions .btn { width: 30px; height: 30px; padding: 0 !important; display: grid; place-items: center; border-radius: 8px; }
-.quote-create-item-body { padding: .9rem; }
-.quote-item-core { display: grid; grid-template-columns: minmax(250px, 1fr) 92px 110px 145px 135px; gap: .72rem; align-items: end; }
+.quote-create-item-body { width: 100%; max-width: 100%; min-width: 0; padding: .9rem; }
+.quote-item-core { display: grid; width: 100%; max-width: 100%; min-width: 0; grid-template-columns: minmax(250px, 1fr) 92px 110px 145px 135px; gap: .72rem; align-items: end; }
+.quote-item-core > *,
+.quote-item-concept { min-width: 0; }
+.quote-item-core .form-control { box-sizing: border-box; width: 100%; max-width: 100%; min-width: 0; }
 .quote-item-core label { display: block; margin-bottom: .35rem; color: #4e6075; font-size: .7rem; font-weight: 760; text-transform: uppercase; letter-spacing: .025em; }
-.quote-item-core textarea { min-height: 70px; resize: vertical; }
+.quote-item-core textarea { width: 100%; max-width: 100%; min-width: 0; min-height: 70px; max-height: 240px; overflow-x: hidden; overflow-y: hidden; overflow-wrap: anywhere; word-break: break-word; white-space: pre-wrap; resize: vertical; }
+.quote-item-concept .quote-suggestions { max-width: 100%; overflow-x: hidden; }
+.quote-item-concept .quote-suggestions .list-group-item { min-width: 0; white-space: normal; overflow-wrap: anywhere; word-break: break-word; }
 .quote-item-subtotal { display: flex; min-height: 44px; align-items: center; justify-content: flex-end; padding: .55rem .65rem; border: 1px solid #cfe7dd; border-radius: 10px; color: #0b7654; background: #effaf6; font-weight: 820; }
 .quote-item-advanced { margin-top: .7rem; border: 0; background: transparent; }
 .quote-item-advanced summary { width: max-content; padding: .35rem 1.8rem .35rem .1rem; color: var(--quote-blue); font-size: .76rem; }
@@ -277,6 +291,22 @@ html[data-bs-theme="dark"] .quote-summary-controls label,
 html[data-bs-theme="dark"] .quote-item-core label { color: #bdcada; }
 html[data-bs-theme="dark"] .quote-workspace-shell .form-control,
 html[data-bs-theme="dark"] .quote-workspace-shell .form-select { color: #edf3fb; border-color: #42536a; background-color: #101c2c; }
+
+@container quote-items (max-width: 900px) {
+  .quote-item-core { grid-template-columns: minmax(220px, 1fr) 90px 110px 130px; }
+  .quote-item-subtotal-wrap { grid-column: 1 / -1 !important; }
+}
+
+@container quote-items (max-width: 620px) {
+  .quote-item-core { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .quote-item-concept,
+  .quote-item-subtotal-wrap { grid-column: 1 / -1 !important; }
+}
+
+@container quote-items (max-width: 420px) {
+  .quote-item-core { grid-template-columns: 1fr; }
+  .quote-item-core > * { grid-column: 1 !important; }
+}
 
 @media (max-width: 1200px) {
   .quote-primary-fields { grid-template-columns: repeat(3, minmax(0, 1fr)); }

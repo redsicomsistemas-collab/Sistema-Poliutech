@@ -108,6 +108,7 @@ class CotizacionRegionesTest(unittest.TestCase):
             self.assertIn(marker, html)
 
         self.assertIn("cotizador-workspace.css", html)
+        self.assertIn("Partida (capítulo) y Sistema", html)
         self.assertNotIn("quote-items-table", html)
 
     def test_crear_editar_filtrar_y_exportar_por_region(self):
