@@ -14410,30 +14410,40 @@ def debug_mobile_devices_hansel():
         ],
     })
 
-@app.route("/admin/bitacora")
-@login_required
-def admin_bitacora():
-    if not is_admin_account():
-        abort(403)
+def _activity_log_filters(args) -> dict[str, object]:
+    """Normaliza una sola vez los filtros compartidos por pantalla y exportaciones."""
+    filters: dict[str, object] = {
+        "q": (args.get("q") or "").strip(),
+        "usuario": (args.get("usuario") or "").strip(),
+        "metodo": (args.get("metodo") or "").strip().upper(),
+        "status": (args.get("status") or "").strip(),
+        "modulo": (args.get("modulo") or "").strip(),
+        "ip": (args.get("ip") or "").strip(),
+        "dispositivo": (args.get("dispositivo") or "").strip(),
+        "desde": (args.get("desde") or "").strip(),
+        "hasta": (args.get("hasta") or "").strip(),
+        "resultado": (args.get("resultado") or "").strip().lower(),
+        "desde_dt": None,
+        "hasta_dt": None,
+    }
+    if filters["desde"]:
+        try:
+            filters["desde_dt"] = datetime.strptime(str(filters["desde"]), "%Y-%m-%d")
+        except ValueError:
+            filters["desde"] = ""
+    if filters["hasta"]:
+        try:
+            filters["hasta_dt"] = datetime.strptime(str(filters["hasta"]), "%Y-%m-%d") + timedelta(days=1)
+        except ValueError:
+            filters["hasta"] = ""
+    return filters
 
-    page = max(1, request.args.get("page", type=int) or 1)
-    per_page = request.args.get("per", type=int) or 100
-    per_page = max(20, min(per_page, 300))
 
-    q = (request.args.get("q") or "").strip()
-    usuario_f = (request.args.get("usuario") or "").strip()
-    metodo_f = (request.args.get("metodo") or "").strip().upper()
-    status_f = (request.args.get("status") or "").strip()
-    modulo_f = (request.args.get("modulo") or "").strip()
-    ip_f = (request.args.get("ip") or "").strip()
-    dispositivo_f = (request.args.get("dispositivo") or "").strip()
-    desde_f = (request.args.get("desde") or "").strip()
-    hasta_f = (request.args.get("hasta") or "").strip()
-    resultado_f = (request.args.get("resultado") or "").strip().lower()
-
+def _build_activity_log_query(filters: dict[str, object]):
+    """Aplica exactamente los mismos filtros a la vista, Excel y PDF."""
     query = ActivityLog.query
     cotizaciones_encontradas = []
-    cotizacion_autores_originales = {}
+    q = str(filters["q"])
 
     if q:
         like = f"%{q}%"
@@ -14454,7 +14464,6 @@ def admin_bitacora():
             ActivityLog.modulo.ilike(like),
             ActivityLog.request_id.ilike(like),
         ]
-
         filtro_cotizacion = Cotizacion.folio.ilike(like)
         if q.isdigit():
             filtro_cotizacion = or_(filtro_cotizacion, Cotizacion.id == int(q))
@@ -14463,37 +14472,25 @@ def admin_bitacora():
             .order_by(Cotizacion.fecha.desc()).limit(25).all()
         )
         for cotizacion in cotizaciones_encontradas:
-            primera_asignacion = (
-                CotizacionAsignacion.query.filter_by(cotizacion_id=cotizacion.id)
-                .order_by(CotizacionAsignacion.asignado_en.asc(), CotizacionAsignacion.id.asc()).first()
-            )
-            version_original = CotizacionVersion.query.filter_by(
-                cotizacion_id=cotizacion.id, numero_version=0
-            ).first()
-            cotizacion_autores_originales[cotizacion.id] = (
-                (primera_asignacion.usuario_anterior.nombre_representante
-                 if primera_asignacion and primera_asignacion.usuario_anterior else None)
-                or (version_original.creada_por if version_original else None)
-                or cotizacion.responsable or "No disponible"
-            )
             filtros_busqueda.extend([
                 ActivityLog.ruta.ilike(f"%/cotizaciones/{cotizacion.id}%"),
                 ActivityLog.ruta.ilike(f"%/api/cotizaciones/{cotizacion.id}%"),
                 ActivityLog.accion.ilike(f"%id={cotizacion.id}%"),
             ])
         query = query.filter(or_(*filtros_busqueda))
-    if usuario_f:
-        query = query.filter(ActivityLog.usuario == usuario_f)
-    if metodo_f:
-        query = query.filter(ActivityLog.metodo == metodo_f)
-    if status_f.isdigit():
-        query = query.filter(ActivityLog.status_code == int(status_f))
-    if modulo_f:
-        query = query.filter(ActivityLog.modulo == modulo_f)
-    if ip_f:
-        query = query.filter(ActivityLog.ip.ilike(f"%{ip_f}%"))
-    if dispositivo_f:
-        like_device = f"%{dispositivo_f}%"
+
+    if filters["usuario"]:
+        query = query.filter(ActivityLog.usuario == filters["usuario"])
+    if filters["metodo"]:
+        query = query.filter(ActivityLog.metodo == filters["metodo"])
+    if str(filters["status"]).isdigit():
+        query = query.filter(ActivityLog.status_code == int(str(filters["status"])))
+    if filters["modulo"]:
+        query = query.filter(ActivityLog.modulo == filters["modulo"])
+    if filters["ip"]:
+        query = query.filter(ActivityLog.ip.ilike(f"%{filters['ip']}%"))
+    if filters["dispositivo"]:
+        like_device = f"%{filters['dispositivo']}%"
         query = query.filter(or_(
             ActivityLog.dispositivo.ilike(like_device),
             ActivityLog.device_id.ilike(like_device),
@@ -14501,21 +14498,72 @@ def admin_bitacora():
             ActivityLog.sistema_operativo.ilike(like_device),
             ActivityLog.user_agent.ilike(like_device),
         ))
-    if desde_f:
-        try:
-            query = query.filter(ActivityLog.fecha >= datetime.strptime(desde_f, "%Y-%m-%d"))
-        except ValueError:
-            desde_f = ""
-    if hasta_f:
-        try:
-            hasta_dt = datetime.strptime(hasta_f, "%Y-%m-%d") + timedelta(days=1)
-            query = query.filter(ActivityLog.fecha < hasta_dt)
-        except ValueError:
-            hasta_f = ""
-    if resultado_f == "correctos":
+    if filters["desde_dt"]:
+        query = query.filter(ActivityLog.fecha >= filters["desde_dt"])
+    if filters["hasta_dt"]:
+        query = query.filter(ActivityLog.fecha < filters["hasta_dt"])
+    if filters["resultado"] == "correctos":
         query = query.filter(ActivityLog.status_code < 400)
-    elif resultado_f == "errores":
+    elif filters["resultado"] == "errores":
         query = query.filter(ActivityLog.status_code >= 400)
+    return query, cotizaciones_encontradas
+
+
+def _activity_log_filter_summary(filters: dict[str, object]) -> str:
+    labels = (
+        ("Búsqueda", "q"), ("Usuario", "usuario"), ("Módulo", "modulo"),
+        ("Resultado", "resultado"), ("Método", "metodo"), ("HTTP", "status"),
+        ("Desde", "desde"), ("Hasta", "hasta"), ("IP", "ip"),
+        ("Equipo/navegador", "dispositivo"),
+    )
+    parts = [f"{label}: {filters[key]}" for label, key in labels if filters[key]]
+    return " | ".join(parts) if parts else "Sin filtros"
+
+
+def _activity_log_excel_text(value: object) -> str:
+    """Evita que texto capturado en la bitácora se interprete como fórmula."""
+    text_value = ("" if value is None else str(value))[:32700]
+    return f"'{text_value}" if text_value.lstrip().startswith(("=", "+", "-", "@")) else text_value
+
+
+@app.route("/admin/bitacora")
+@login_required
+def admin_bitacora():
+    if not is_admin_account():
+        abort(403)
+
+    page = max(1, request.args.get("page", type=int) or 1)
+    per_page = request.args.get("per", type=int) or 100
+    per_page = max(20, min(per_page, 300))
+
+    filters = _activity_log_filters(request.args)
+    q = str(filters["q"])
+    usuario_f = str(filters["usuario"])
+    metodo_f = str(filters["metodo"])
+    status_f = str(filters["status"])
+    modulo_f = str(filters["modulo"])
+    ip_f = str(filters["ip"])
+    dispositivo_f = str(filters["dispositivo"])
+    desde_f = str(filters["desde"])
+    hasta_f = str(filters["hasta"])
+    resultado_f = str(filters["resultado"])
+
+    query, cotizaciones_encontradas = _build_activity_log_query(filters)
+    cotizacion_autores_originales = {}
+    for cotizacion in cotizaciones_encontradas:
+        primera_asignacion = (
+            CotizacionAsignacion.query.filter_by(cotizacion_id=cotizacion.id)
+            .order_by(CotizacionAsignacion.asignado_en.asc(), CotizacionAsignacion.id.asc()).first()
+        )
+        version_original = CotizacionVersion.query.filter_by(
+            cotizacion_id=cotizacion.id, numero_version=0
+        ).first()
+        cotizacion_autores_originales[cotizacion.id] = (
+            (primera_asignacion.usuario_anterior.nombre_representante
+             if primera_asignacion and primera_asignacion.usuario_anterior else None)
+            or (version_original.creada_por if version_original else None)
+            or cotizacion.responsable or "No disponible"
+        )
 
     total = query.count()
     unique_users = query.with_entities(db.func.count(db.distinct(ActivityLog.usuario))).scalar() or 0
@@ -14583,6 +14631,231 @@ def admin_bitacora():
         total_errors=total_errors,
         cotizaciones_encontradas=cotizaciones_encontradas,
         cotizacion_autores_originales=cotizacion_autores_originales,
+    )
+
+
+@app.route("/admin/bitacora/export.xlsx")
+@login_required
+def admin_bitacora_export_xlsx():
+    if not is_admin_account():
+        abort(403)
+    if Workbook is None:
+        abort(501, description="openpyxl no instalado en el servidor.")
+
+    filters = _activity_log_filters(request.args)
+    query, _ = _build_activity_log_query(filters)
+    logs = query.order_by(ActivityLog.fecha.desc(), ActivityLog.id.desc()).all()
+
+    wb = Workbook()
+    ws = wb.active
+    ws.title = "Bitácora"
+    ws.sheet_view.showGridLines = False
+
+    headers = [
+        "ID", "Fecha", "Usuario", "Correo", "Rol", "Módulo", "Acción", "Método",
+        "HTTP", "Ruta", "Endpoint", "Consulta", "IP", "Proxy", "Equipo", "ID equipo",
+        "Sistema operativo", "Navegador", "Duración (ms)", "Respuesta (bytes)",
+        "ID petición", "Página anterior", "Campos enviados", "Detalles", "Agente de usuario",
+    ]
+    last_col = get_column_letter(len(headers))
+    title_fill = PatternFill("solid", fgColor=MAR_BLUE_XLSX)
+    header_fill = PatternFill("solid", fgColor="1F5D99")
+    white_bold = Font(color="FFFFFF", bold=True)
+    thin = Side(style="thin", color="D8DEE8")
+    border = Border(left=thin, right=thin, top=thin, bottom=thin)
+
+    ws.merge_cells(f"A1:{last_col}1")
+    ws["A1"] = "BITÁCORA DE ACTIVIDAD"
+    ws["A1"].font = Font(color="FFFFFF", bold=True, size=16)
+    ws["A1"].fill = title_fill
+    ws["A1"].alignment = Alignment(horizontal="center", vertical="center")
+    ws.row_dimensions[1].height = 28
+
+    ws.merge_cells(f"A2:{last_col}2")
+    ws["A2"] = f"Filtros: {_activity_log_filter_summary(filters)}"
+    ws["A2"].alignment = Alignment(wrap_text=True, vertical="top")
+    ws.merge_cells(f"A3:{last_col}3")
+    ws["A3"] = f"Generado: {now_cdmx_naive().strftime('%d/%m/%Y %H:%M:%S')} · Registros: {len(logs)}"
+    ws["A3"].font = Font(italic=True, color="596579")
+
+    header_row = 5
+    for column, label in enumerate(headers, start=1):
+        cell = ws.cell(header_row, column, label)
+        cell.fill = header_fill
+        cell.font = white_bold
+        cell.alignment = Alignment(horizontal="center", vertical="center", wrap_text=True)
+        cell.border = border
+
+    for log in logs:
+        parsed_client = _audit_parse_user_agent(log.user_agent or "")
+        sent_fields = " | ".join(value for value in (log.form_keys, log.json_keys) if value)
+        ws.append([
+            log.id,
+            log.fecha,
+            _activity_log_excel_text(log.usuario),
+            _activity_log_excel_text(log.usuario_email),
+            _activity_log_excel_text(log.rol),
+            _activity_log_excel_text(log.modulo),
+            _activity_log_excel_text(log.accion),
+            _activity_log_excel_text(log.metodo),
+            log.status_code,
+            _activity_log_excel_text(log.ruta),
+            _activity_log_excel_text(log.endpoint),
+            _activity_log_excel_text(log.query_string),
+            _activity_log_excel_text(log.ip),
+            _activity_log_excel_text(log.forwarded_for),
+            _activity_log_excel_text(log.dispositivo or parsed_client["device"]),
+            _activity_log_excel_text(log.device_id),
+            _activity_log_excel_text(log.sistema_operativo or parsed_client["os"]),
+            _activity_log_excel_text(log.navegador or parsed_client["browser"]),
+            log.duracion_ms,
+            log.response_bytes,
+            _activity_log_excel_text(log.request_id),
+            _activity_log_excel_text(log.referer),
+            _activity_log_excel_text(sent_fields),
+            _activity_log_excel_text(log.detalles),
+            _activity_log_excel_text(log.user_agent),
+        ])
+        row = ws.max_row
+        for column in range(1, len(headers) + 1):
+            cell = ws.cell(row, column)
+            cell.border = border
+            cell.alignment = Alignment(vertical="top", wrap_text=True)
+        ws.cell(row, 2).number_format = "dd/mm/yyyy hh:mm:ss"
+        if log.status_code is not None and log.status_code >= 400:
+            ws.cell(row, 9).font = Font(color="C62828", bold=True)
+
+    widths = [8, 21, 20, 28, 12, 18, 45, 12, 10, 42, 24, 36, 18, 24, 28, 18, 22, 24, 16, 18, 24, 36, 28, 50, 55]
+    for column, width in enumerate(widths, start=1):
+        ws.column_dimensions[get_column_letter(column)].width = width
+    ws.freeze_panes = f"A{header_row + 1}"
+    ws.auto_filter.ref = f"A{header_row}:{last_col}{max(header_row, ws.max_row)}"
+
+    output = io.BytesIO()
+    wb.save(output)
+    output.seek(0)
+    stamp = now_cdmx_naive().strftime("%Y%m%d_%H%M%S")
+    return Response(
+        output.getvalue(),
+        mimetype="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+        headers={"Content-Disposition": f'attachment; filename="bitacora_filtrada_{stamp}.xlsx"'},
+    )
+
+
+@app.route("/admin/bitacora/export.pdf")
+@login_required
+def admin_bitacora_export_pdf():
+    if not is_admin_account():
+        abort(403)
+
+    filters = _activity_log_filters(request.args)
+    query, _ = _build_activity_log_query(filters)
+    logs = query.order_by(ActivityLog.fecha.desc(), ActivityLog.id.desc()).all()
+
+    output = io.BytesIO()
+    page_size = landscape(A4)
+    doc = SimpleDocTemplate(
+        output,
+        pagesize=page_size,
+        leftMargin=10 * mm,
+        rightMargin=10 * mm,
+        topMargin=20 * mm,
+        bottomMargin=14 * mm,
+        title="Bitácora de actividad",
+        author="MAR",
+    )
+    styles = getSampleStyleSheet()
+    styles.add(ParagraphStyle(
+        name="AuditPdfMeta", parent=styles["BodyText"], fontName="Helvetica",
+        fontSize=7.5, leading=9.5, textColor=colors.HexColor("#4B5563"), spaceAfter=5,
+    ))
+    styles.add(ParagraphStyle(
+        name="AuditPdfCell", parent=styles["BodyText"], fontName="Helvetica",
+        fontSize=6.4, leading=7.8, textColor=colors.HexColor("#1F2937"),
+        splitLongWords=True,
+    ))
+    styles.add(ParagraphStyle(
+        name="AuditPdfHeader", parent=styles["BodyText"], fontName="Helvetica-Bold",
+        fontSize=6.5, leading=7.5, textColor=colors.white, alignment=1,
+    ))
+
+    def _pdf_text(value: object, style_name: str = "AuditPdfCell"):
+        text_value = escape("" if value is None else str(value)).replace("\n", "<br/>")
+        return Paragraph(text_value or "—", styles[style_name])
+
+    def _header_footer(canvas, document):
+        canvas.saveState()
+        width, height = page_size
+        canvas.setFillColor(colors.HexColor(MAR_BLUE))
+        canvas.rect(0, height - 14 * mm, width, 14 * mm, stroke=0, fill=1)
+        canvas.setFillColor(colors.white)
+        canvas.setFont("Helvetica-Bold", 13)
+        canvas.drawString(10 * mm, height - 9 * mm, "BITÁCORA DE ACTIVIDAD")
+        canvas.setFont("Helvetica", 8)
+        canvas.drawRightString(width - 10 * mm, height - 9 * mm, f"{len(logs)} registro(s)")
+        canvas.setFillColor(colors.HexColor("#5B6472"))
+        canvas.setFont("Helvetica", 7.5)
+        canvas.drawString(10 * mm, 7 * mm, f"Generado: {now_cdmx_naive().strftime('%d/%m/%Y %H:%M')}")
+        canvas.drawRightString(width - 10 * mm, 7 * mm, f"Página {document.page}")
+        canvas.restoreState()
+
+    story = [
+        Paragraph(
+            f"<b>Filtros aplicados:</b> {escape(_activity_log_filter_summary(filters))}",
+            styles["AuditPdfMeta"],
+        ),
+        Spacer(1, 2 * mm),
+    ]
+    if logs:
+        table_data = [[
+            _pdf_text("Fecha", "AuditPdfHeader"), _pdf_text("Usuario", "AuditPdfHeader"),
+            _pdf_text("Módulo", "AuditPdfHeader"), _pdf_text("Método", "AuditPdfHeader"),
+            _pdf_text("HTTP", "AuditPdfHeader"), _pdf_text("Acción", "AuditPdfHeader"),
+            _pdf_text("Ruta", "AuditPdfHeader"), _pdf_text("IP", "AuditPdfHeader"),
+            _pdf_text("Equipo / navegador", "AuditPdfHeader"),
+        ]]
+        for log in logs:
+            parsed_client = _audit_parse_user_agent(log.user_agent or "")
+            device = log.dispositivo or parsed_client["device"]
+            browser = log.navegador or parsed_client["browser"]
+            table_data.append([
+                _pdf_text(log.fecha.strftime("%d/%m/%Y %H:%M:%S") if log.fecha else ""),
+                _pdf_text(log.usuario),
+                _pdf_text(log.modulo or "Sistema"),
+                _pdf_text(log.metodo),
+                _pdf_text(log.status_code),
+                _pdf_text(log.accion),
+                _pdf_text(log.ruta),
+                _pdf_text(log.ip),
+                _pdf_text(f"{device}\n{browser}"),
+            ])
+        table = Table(
+            table_data,
+            colWidths=[24 * mm, 23 * mm, 18 * mm, 13 * mm, 13 * mm, 49 * mm, 64 * mm, 21 * mm, 42 * mm],
+            repeatRows=1,
+            hAlign="LEFT",
+        )
+        table.setStyle(TableStyle([
+            ("BACKGROUND", (0, 0), (-1, 0), colors.HexColor(MAR_BLUE)),
+            ("VALIGN", (0, 0), (-1, -1), "TOP"),
+            ("GRID", (0, 0), (-1, -1), 0.25, colors.HexColor("#CBD5E1")),
+            ("ROWBACKGROUNDS", (0, 1), (-1, -1), [colors.white, colors.HexColor("#F4F7FB")]),
+            ("LEFTPADDING", (0, 0), (-1, -1), 2.5),
+            ("RIGHTPADDING", (0, 0), (-1, -1), 2.5),
+            ("TOPPADDING", (0, 0), (-1, -1), 3),
+            ("BOTTOMPADDING", (0, 0), (-1, -1), 3),
+        ]))
+        story.append(table)
+    else:
+        story.append(Paragraph("No hay actividad que coincida con los filtros seleccionados.", styles["AuditPdfMeta"]))
+
+    doc.build(story, onFirstPage=_header_footer, onLaterPages=_header_footer)
+    output.seek(0)
+    stamp = now_cdmx_naive().strftime("%Y%m%d_%H%M%S")
+    return Response(
+        output.getvalue(),
+        mimetype="application/pdf",
+        headers={"Content-Disposition": f'attachment; filename="bitacora_filtrada_{stamp}.pdf"'},
     )
 
 # ---------------------------------------------------------

@@ -202,6 +202,13 @@
         </div>
         <div class="col-8 col-md-3 col-xl-1 d-grid"><button class="btn btn-primary fw-bold">Filtrar</button></div>
         <div class="col-4 col-md-2 col-xl-1 d-grid"><a href="{{ url_for('admin_bitacora') }}" class="btn btn-outline-secondary">Limpiar</a></div>
+        <div class="col-12 d-flex flex-column flex-md-row justify-content-md-between align-items-md-center gap-2 pt-2 border-top">
+          <span class="small text-muted">La descarga incluye todos los registros que coinciden con el filtro, no sólo esta página.</span>
+          <div class="d-flex flex-wrap gap-2">
+            <button type="submit" class="btn btn-success fw-bold" formaction="{{ url_for('admin_bitacora_export_xlsx') }}" formmethod="get">Exportar Excel</button>
+            <button type="submit" class="btn btn-danger fw-bold" formaction="{{ url_for('admin_bitacora_export_pdf') }}" formmethod="get">Exportar PDF</button>
+          </div>
+        </div>
       </form>
     </div>
   </section>
