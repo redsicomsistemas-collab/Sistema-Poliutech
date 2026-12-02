@@ -13296,7 +13296,7 @@ def export_dashboard_cotizaciones_xlsx():
     thin = Side(style="thin", color="DDDDDD")
     border = Border(left=thin, right=thin, top=thin, bottom=thin)
 
-    ws.merge_cells("A1:O1")
+    ws.merge_cells("A1:P1")
     ws["A1"] = "REPORTE DE COTIZACIONES"
     ws["A1"].font = Font(bold=True, size=14)
     ws["A1"].alignment = center
@@ -13329,11 +13329,11 @@ def export_dashboard_cotizaciones_xlsx():
     if not filtros_texto:
         filtros_texto.append("Sin filtros")
 
-    ws.merge_cells("A2:O2")
+    ws.merge_cells("A2:P2")
     ws["A2"] = " | ".join(filtros_texto)
     ws["A2"].alignment = left
 
-    headers = ["Folio", "Región", "Fecha", "Cliente", "Empresa", "Telefono", "Responsable", "Especialidad", "Descripción", "Aprobacion", "Seguimiento", "Subtotal", "IVA %", "IVA $", "Total"]
+    headers = ["Folio", "Región", "Fecha", "Cliente", "Empresa", "Proyecto", "Telefono", "Responsable", "Especialidad", "Descripción", "Aprobacion", "Seguimiento", "Subtotal", "IVA %", "IVA $", "Total"]
     ws.append([])
     ws.append(headers)
 
@@ -13352,6 +13352,7 @@ def export_dashboard_cotizaciones_xlsx():
             c.fecha.strftime("%Y-%m-%d %H:%M") if c.fecha else "",
             c.cliente.nombre_cliente if c.cliente else "",
             c.cliente.empresa if c.cliente else "",
+            c.proyecto or "",
             c.cliente.telefono if c.cliente and c.cliente.telefono else "",
             c.responsable or "",
             c.especialidad or "",
@@ -13366,38 +13367,40 @@ def export_dashboard_cotizaciones_xlsx():
         row = ws.max_row
         for col in range(1, len(headers) + 1):
             ws.cell(row=row, column=col).border = border
-        for col in (12, 14, 15):
+        for col in (13, 15, 16):
             ws.cell(row=row, column=col).number_format = '"$"#,##0.00'
-        ws.cell(row=row, column=13).number_format = '0.00'
+        ws.cell(row=row, column=14).number_format = '0.00'
         ws.cell(row=row, column=1).alignment = left
         ws.cell(row=row, column=2).alignment = center
         ws.cell(row=row, column=3).alignment = left
         ws.cell(row=row, column=4).alignment = left
         ws.cell(row=row, column=5).alignment = left
+        ws.cell(row=row, column=6).alignment = left
 
     total_row = ws.max_row + 2
-    ws.cell(row=total_row, column=14, value="Total exportado:").font = bold
-    ws.cell(row=total_row, column=15, value=f"=SUM(O{header_row + 1}:O{ws.max_row})")
-    ws.cell(row=total_row, column=15).font = bold
-    ws.cell(row=total_row, column=15).number_format = '"$"#,##0.00'
+    ws.cell(row=total_row, column=15, value="Total exportado:").font = bold
+    ws.cell(row=total_row, column=16, value=f"=SUM(P{header_row + 1}:P{ws.max_row})")
+    ws.cell(row=total_row, column=16).font = bold
+    ws.cell(row=total_row, column=16).number_format = '"$"#,##0.00'
 
-    ws.auto_filter.ref = f"A{header_row}:O{max(header_row, ws.max_row)}"
+    ws.auto_filter.ref = f"A{header_row}:P{max(header_row, ws.max_row)}"
     ws.freeze_panes = f"A{header_row + 1}"
     ws.column_dimensions["A"].width = 18
     ws.column_dimensions["B"].width = 18
     ws.column_dimensions["C"].width = 28
     ws.column_dimensions["D"].width = 28
     ws.column_dimensions["E"].width = 18
-    ws.column_dimensions["F"].width = 18
+    ws.column_dimensions["F"].width = 28
     ws.column_dimensions["G"].width = 18
-    ws.column_dimensions["H"].width = 32
-    ws.column_dimensions["I"].width = 14
+    ws.column_dimensions["H"].width = 18
+    ws.column_dimensions["I"].width = 32
     ws.column_dimensions["J"].width = 14
     ws.column_dimensions["K"].width = 10
     ws.column_dimensions["L"].width = 14
     ws.column_dimensions["M"].width = 14
     ws.column_dimensions["N"].width = 14
     ws.column_dimensions["O"].width = 14
+    ws.column_dimensions["P"].width = 14
 
     # Las graficas se construyen con la misma lista ya filtrada que alimenta
     # la tabla. De esta forma el archivo siempre representa exactamente lo que

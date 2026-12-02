@@ -1,6 +1,9 @@
+import io
 import os
 import unittest
 from unittest.mock import patch
+
+from openpyxl import load_workbook
 
 
 os.environ["DATABASE_URL"] = "sqlite:///:memory:"
@@ -52,6 +55,7 @@ class CotizacionRegionesTest(unittest.TestCase):
             "cliente": "Cliente regional",
             "empresa": "Empresa regional",
             "especialidad": "Construcción",
+            "proyecto": "Proyecto Regional",
             "region": region,
             "ciudad_trabajo": "PANAMÁ",
             "moneda": "USD",
@@ -135,6 +139,7 @@ class CotizacionRegionesTest(unittest.TestCase):
             "empresa": "Empresa regional",
             "fecha": "2026-10-02T10:00",
             "especialidad": "Construcción",
+            "proyecto": "Proyecto Regional",
             "region": "USA",
             "ciudad_trabajo": "MIAMI",
             "moneda": "USD",
@@ -177,6 +182,11 @@ class CotizacionRegionesTest(unittest.TestCase):
         response = self.client.get("/cotizaciones/export/dashboard.xlsx?region=USA")
         self.assertEqual(response.status_code, 200)
         self.assertGreater(len(response.data), 1000)
+        workbook = load_workbook(io.BytesIO(response.data), data_only=False)
+        worksheet = workbook["Cotizaciones"]
+        headers = [cell.value for cell in worksheet[4]]
+        self.assertIn("Proyecto", headers)
+        self.assertEqual(worksheet.cell(row=5, column=headers.index("Proyecto") + 1).value, "Proyecto Regional")
 
     def test_region_es_obligatoria_en_alta(self):
         response = self.client.post(
